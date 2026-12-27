@@ -1,0 +1,36 @@
+npm notice run npx
+npm notice run 'hyperframes' check --no-browser-gpu --at 1.5,2.5,3.6,5,20.1,45,70,96,104,109,111,114,119 --timeout 90000
+◆  Checking composition
+
+Lint
+  ⚠ timeline_track_too_dense: Track 5 has 13 timed elements in this HTML file. Smaller sub-compositions keep timelines easier to read, iterate on, and diff.
+    /home/overxpowered/padhai_in_linux/Projects/AGNITIA-TERRA06/brag-output-2026-10-10-151215-2min/composition/index.html [data-composition-id] t=0s
+    Fix: Move coherent scene groups into separate .html files under compositions/ and mount them from the parent with data-composition-src so the timeline stays easier to inspect, revise, and validate.
+  ⚠ nested_structure_needs_subcomposition: <div id="intro"> is a timeline element that contains nested <h1 id="l1">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.
+    /home/overxpowered/padhai_in_linux/Projects/AGNITIA-TERRA06/brag-output-2026-10-10-151215-2min/composition/index.html #intro t=0s
+    Fix: Move <div id="intro"> and its contents into a sub-composition file and mount it with data-composition-src.
+  ⚠ nested_structure_needs_subcomposition: <div id="outro"> is a timeline element that contains nested <div id="oglow">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.
+    /home/overxpowered/padhai_in_linux/Projects/AGNITIA-TERRA06/brag-output-2026-10-10-151215-2min/composition/index.html #outro t=0s
+    Fix: Move <div id="outro"> and its contents into a sub-composition file and mount it with data-composition-src.
+  0 error(s), 3 warning(s), 0 info(s)
+
+  ⚠ Browser session never ran — layout, motion, and contrast below are empty placeholders, not a clean pass.
+
+Runtime
+  ✗ check_runtime_failure: Protocol error (Runtime.callFunctionOn): Target closed
+    index.html [data-composition-id] t=0s
+  1 error(s), 0 warning(s), 0 info(s)
+
+Layout
+  ◇ 0 issues across 0 sample(s)
+
+Motion
+  ◇ 0 errors, 0 warnings
+
+Contrast
+  ◇ 0/0 text checks pass WCAG AA
+
+Snapshots
+  ◇ disabled
+
+◇  Check failed

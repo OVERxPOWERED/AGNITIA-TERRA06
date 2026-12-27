@@ -1,0 +1,1 @@
+Introducing Vidyut: tomorrow's solar and wind power, hour by hour, with an 80% range, battery plan, what-if simulator and deviation-charge estimates. Real dashboard, real clicks. Weather data by Open-Meteo.com (CC BY 4.0).

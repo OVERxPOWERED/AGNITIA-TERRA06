@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Vidyut product demo</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <script src="assets/rms.js"></script>
+    <style>
+      @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; }
+      @font-face { font-family: "Geist Mono"; src: url("assets/fonts/GeistMono-Medium.woff2") format("woff2"); font-weight: 500; }
+      :root { --paper: #edf0e8; --surface: #fafbf7; --ink: #17251e; --muted: #586a60; --line: #d5dcce; --accent: #1e5a43; --d-paper: #0f1512; --d-ink: #e7efe9; --d-muted: #a4b3aa; --d-accent: #5fc49a; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--paper); }
+      body { font-family: "Geist", system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--paper); }
+      .layer { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+      #glow { background: radial-gradient(55% 60% at 50% 50%, rgba(30,90,67,.20), rgba(30,90,67,0) 72%); opacity: .35; }
+
+      #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+      #win { position: absolute; left: 120px; top: 40px; width: 1680px; height: 945px; border-radius: 16px; overflow: hidden; background: var(--surface) url("assets/video/poster.jpg") center / cover no-repeat;
+             box-shadow: 0 40px 90px rgba(23,37,30,.22), 0 8px 24px rgba(23,37,30,.10), 0 0 0 1px rgba(23,37,30,.10); }
+      #demo { position: absolute; left: 0; top: 0; width: 1680px; height: 945px; display: block; }
+
+      .hook { position: absolute; left: 0; width: 1920px; text-align: center; font-size: 132px; font-weight: 600; letter-spacing: -0.035em; line-height: 1; white-space: nowrap; }
+      #l1 { top: 330px; } #l2 { top: 480px; color: var(--accent); }
+
+      #intro { z-index: 40; }
+      #flash { background: var(--paper); opacity: 0; z-index: 50; }
+      .chip { position: absolute; left: 0; width: 1920px; top: 1000px; display: flex; justify-content: center; z-index: 60; opacity: 0; }
+      .chip span { display: inline-flex; align-items: center; gap: 14px; padding: 11px 26px 11px 20px; background: var(--surface); border-radius: 999px; font-size: 30px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap;
+                   box-shadow: 0 10px 28px rgba(23,37,30,.18), 0 0 0 1px var(--line); }
+      .chip b { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); display: block; }
+
+      #outro { background: var(--d-paper); opacity: 0; z-index: 70; }
+      #oglow { background: radial-gradient(55% 55% at 50% 45%, rgba(95,196,154,.20), rgba(95,196,154,0) 70%); }
+      #brand { position: absolute; left: 0; width: 1920px; top: 300px; display: flex; flex-direction: column; align-items: center; opacity: 0; }
+      #brand .row { display: flex; align-items: center; gap: 34px; }
+      #brand .word { font-size: 164px; font-weight: 600; letter-spacing: -0.04em; color: var(--d-ink); line-height: 1; }
+      #tag { margin-top: 34px; font-size: 54px; color: var(--d-ink); letter-spacing: -0.02em; opacity: 0; }
+      #foot { position: absolute; left: 0; width: 1920px; bottom: 100px; text-align: center; font-size: 28px; color: var(--d-muted); line-height: 1.6; opacity: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="30" data-width="1920" data-height="1080">
+      <div id="glow" class="clip layer" data-start="0" data-duration="30" data-track-index="0"></div>
+
+      <div id="intro" class="clip layer" data-start="0" data-duration="2.6" data-track-index="1">
+        <h1 id="l1" class="hook">Tomorrow's power,</h1>
+        <h1 id="l2" class="hook">hour by hour.</h1>
+      </div>
+
+      <div id="camwrap" class="layer">
+        <div id="cam">
+          <div id="win">
+            <video id="demo" class="clip" src="assets/video/demo.mp4" muted playsinline data-start="2.05" data-duration="24.71" data-track-index="3"></video>
+          </div>
+        </div>
+      </div>
+
+      <div id="flash" class="clip layer" data-start="0" data-duration="30" data-track-index="4"></div>
+
+      <div id="c1" class="clip chip" data-start="2.5" data-duration="8.0" data-track-index="5"><span><b></b>Next 48 hours, with its 80% range</span></div>
+      <div id="c2" class="clip chip" data-start="11.0" data-duration="3.6" data-track-index="5"><span><b></b>Tested on days the models never saw</span></div>
+      <div id="c3" class="clip chip" data-start="15.1" data-duration="2.3" data-track-index="5"><span><b></b>Alerts say what to do, and when</span></div>
+      <div id="c4" class="clip chip" data-start="17.4" data-duration="2.7" data-track-index="5"><span><b></b>Advisor cuts backup to 504.2 MWh</span></div>
+      <div id="c5" class="clip chip" data-start="20.4" data-duration="3.7" data-track-index="5"><span><b></b>Change the weather. See the plan respond.</span></div>
+      <div id="c6" class="clip chip" data-start="24.3" data-duration="2.4" data-track-index="5"><span><b></b>Estimated deviation charges, illustrative rates</span></div>
+
+      <div id="outro" class="clip layer" data-start="26.5" data-duration="3.5" data-track-index="6">
+        <div id="oglow" class="layer"></div>
+        <div id="brand">
+          <div class="row">
+            <svg width="146" height="146" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#5fc49a"/><path d="M8 8.5 L15.2 24" stroke="#0f1512" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M24.5 8 L17.2 15.2 H21.4 L15.2 24" stroke="#0f1512" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+            <div class="word">Vidyut</div>
+          </div>
+          <div id="tag">Hybrid solar and wind forecasting</div>
+        </div>
+        <div id="foot">Weather data by Open-Meteo.com (CC BY 4.0)<br />Virtual digital-twin plant at a real location, calibrated on real data</div>
+      </div>
+
+      <audio id="music" src="assets/music/bed.mp3" data-start="0" data-duration="30" data-volume="0.42" data-fade-in="0.8" data-fade-out="1.8" data-track-index="10"></audio>
+      <audio id="x1" src="assets/sfx/impact/impactSoft_medium_001.ogg" data-start="1.62" data-duration="0.3" data-volume="0.5" data-track-index="11"></audio>
+      <audio id="x2" src="assets/sfx/impact/impactBell_heavy_000.ogg" data-start="26.74" data-duration="1.6" data-volume="0.4" data-track-index="12"></audio>
+      <audio id="x3" src="assets/sfx/interface/bong_001.ogg" data-start="27.35" data-duration="0.3" data-volume="0.28" data-track-index="13"></audio>
+      <audio id="k0" src="assets/sfx/interface/click_005.ogg" data-start="3.44" data-duration="0.05" data-volume="0.5" data-track-index="20"></audio>
+      <audio id="k1" src="assets/sfx/interface/click_005.ogg" data-start="9.20" data-duration="0.05" data-volume="0.5" data-track-index="21"></audio>
+      <audio id="k2" src="assets/sfx/interface/click_005.ogg" data-start="10.23" data-duration="0.05" data-volume="0.5" data-track-index="22"></audio>
+      <audio id="k3" src="assets/sfx/interface/click_003.ogg" data-start="11.20" data-duration="0.05" data-volume="0.55" data-track-index="23"></audio>
+      <audio id="k4" src="assets/sfx/interface/click_005.ogg" data-start="13.04" data-duration="0.05" data-volume="0.5" data-track-index="24"></audio>
+      <audio id="k5" src="assets/sfx/interface/click_005.ogg" data-start="14.30" data-duration="0.05" data-volume="0.5" data-track-index="25"></audio>
+      <audio id="k6" src="assets/sfx/interface/click_003.ogg" data-start="15.09" data-duration="0.05" data-volume="0.55" data-track-index="26"></audio>
+      <audio id="k7" src="assets/sfx/interface/click_005.ogg" data-start="16.38" data-duration="0.05" data-volume="0.5" data-track-index="27"></audio>
+      <audio id="k8" src="assets/sfx/interface/click_003.ogg" data-start="17.48" data-duration="0.05" data-volume="0.55" data-track-index="28"></audio>
+      <audio id="k9" src="assets/sfx/interface/click_005.ogg" data-start="18.59" data-duration="0.05" data-volume="0.5" data-track-index="29"></audio>
+      <audio id="k10" src="assets/sfx/interface/click_005.ogg" data-start="19.72" data-duration="0.05" data-volume="0.5" data-track-index="30"></audio>
+      <audio id="k11" src="assets/sfx/interface/click_003.ogg" data-start="20.68" data-duration="0.05" data-volume="0.55" data-track-index="31"></audio>
+      <audio id="k12" src="assets/sfx/interface/click_005.ogg" data-start="22.51" data-duration="0.05" data-volume="0.5" data-track-index="32"></audio>
+      <audio id="k13" src="assets/sfx/interface/click_003.ogg" data-start="24.51" data-duration="0.05" data-volume="0.55" data-track-index="33"></audio>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      const T0 = 2.05;                       // demo video starts here
+      // window rect on screen: x 120..1800, y 40..985 ; video frame is 1920x1080 mapped to it (0.875)
+      const S = 0.875;
+      function pose(fx, fy, z) {             // focus video-frame point (fx,fy) at the screen centre, zoom z
+        const sx = 120 + fx * S, sy = 40 + fy * S;
+        let x = 960 - z * sx, y = 540 - z * sy;
+        if (z >= 1.12) {                     // never reveal paper beyond the window edge
+          x = Math.min(-120 * z, Math.max(1920 - 1800 * z, x));
+          y = Math.min(-40 * z, Math.max(1080 - 985 * z, y));
+        } else { x = 960 * (1 - z) + (x - 960 * (1 - z)) * 0; y = 540 * (1 - z); }
+        return { x, y, scale: z };
+      }
+      const segs = [ // [start, end, from(fx,fy,z), to(fx,fy,z)]   (final-timeline seconds)
+        [2.05, 5.09, [960, 540, 1.0], [800, 400, 1.14]],
+        [5.09, 6.49, [960, 540, 1.0], [960, 560, 1.12]],
+        [6.49, 8.99, [900, 520, 1.22], [1100, 520, 1.27]],
+        [8.99, 10.49, [1320, 270, 1.34], [1250, 330, 1.28]],
+        [10.49, 12.56, [620, 300, 1.2], [700, 330, 1.13]],
+        [12.56, 14.61, [1000, 470, 1.15], [1250, 430, 1.26]],
+        [14.61, 17.06, [900, 430, 1.15], [1200, 470, 1.23]],
+        [17.06, 20.06, [1000, 420, 1.2], [1200, 520, 1.3]],
+        [20.06, 24.06, [650, 520, 1.2], [900, 640, 1.15]],
+        [24.06, 26.76, [960, 500, 1.1], [1000, 560, 1.18]],
+      ];
+      // hook: window rises into the paper background
+      tl.set("#cam", pose(960, 540, 1.0), 0);
+      tl.fromTo("#win", { y: 110, opacity: 0 }, { y: 0, opacity: 1, duration: 0.42, ease: "power3.out" }, 1.62);
+      tl.set("#win", { opacity: 0 }, 0);
+      tl.fromTo("#l1", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" }, 0.2);
+      tl.fromTo("#l2", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" }, 0.58);
+      tl.to(["#l1", "#l2"], { opacity: 0, y: -20, duration: 0.3, ease: "power2.in" }, 1.4);
+      // camera: one gentle push per stop, hard cuts masked by a quick paper dip
+      segs.forEach(([a, b, f, t], i) => {
+        const pf = pose(...f), pt = pose(...t);
+        tl.fromTo("#cam", pf, { ...pt, duration: b - a, ease: "sine.inOut", immediateRender: false }, a);
+        if (i > 0) tl.fromTo("#flash", { opacity: 0.5 }, { opacity: 0, duration: 0.22, ease: "power2.out" }, a);
+      });
+      // captions
+      [["c1", 2.5, 10.5], ["c2", 11.0, 14.6], ["c3", 15.1, 17.4], ["c4", 17.4, 20.1], ["c5", 20.4, 24.1], ["c6", 24.3, 26.7]].forEach(([id, a, b]) => {
+        tl.fromTo("#" + id, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, a);
+        tl.to("#" + id, { opacity: 0, y: -8, duration: 0.25, ease: "power1.in" }, b - 0.25);
+      });
+      // outro (strong cue 26.74)
+      tl.fromTo("#outro", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power1.inOut" }, 26.5);
+      tl.fromTo("#brand", { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.7, ease: "power3.out" }, 26.74);
+      tl.fromTo("#tag", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 27.35);
+      tl.fromTo("#foot", { opacity: 0 }, { opacity: 1, duration: 0.6 }, 28.0);
+      // subtle audio-reactive glow
+      const proxy = { t: 0 };
+      tl.to(proxy, { t: 30, duration: 30, ease: "none", onUpdate: () => {
+        const r = window.__RMS || []; const v = r[Math.min(r.length - 1, Math.floor(proxy.t * 30))] || 0;
+        document.getElementById("glow").style.opacity = (0.25 + 0.6 * v).toFixed(3);
+        document.getElementById("oglow").style.opacity = (0.55 + 0.45 * v).toFixed(3);
+      } }, 0);
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
