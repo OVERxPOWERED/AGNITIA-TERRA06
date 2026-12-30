@@ -6,11 +6,12 @@ Gracefully degrades to local SQLite if configured Postgres is unreachable.
 from __future__ import annotations
 
 import logging
+import uuid
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Generator, Optional
 
-from sqlalchemy import Engine, text
-from sqlmodel import Field, Session, SQLModel, create_engine, select
+from sqlalchemy import Engine, Index, text
+from sqlmodel import Field, Relationship, Session, SQLModel, create_engine, select
 from terra.paths import ARTIFACTS
 
 from app.settings import get_settings
@@ -20,8 +21,82 @@ log = logging.getLogger(__name__)
 _engine: Engine | None = None
 
 
+class Site(SQLModel, table=True):
+    __tablename__ = "sites"
+    __table_args__ = (
+        Index("ix_sites_name", "name", unique=True),
+        Index("ix_sites_location", "lat", "lon"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    name: str = Field(index=True, unique=True)
+    lat: float
+    lon: float
+    capacity_kw: float
+    timezone: str = "UTC"
+    metadata_: Optional[dict] = Field(default=None, sa_column_kwargs={"name": "metadata"})
+
+    forecasts: list["Forecast"] = Relationship(back_populates="site")
+    dispatches: list["Dispatch"] = Relationship(back_populates="site")
+    dsm_events: list["DSMEvent"] = Relationship(back_populates="site")
+
+
+class Forecast(SQLModel, table=True):
+    __tablename__ = "forecasts"
+    __table_args__ = (
+        Index("ix_forecasts_site_timestamp", "site_id", "timestamp"),
+        Index("ix_forecasts_model_version", "model_version"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    site_id: uuid.UUID = Field(foreign_key="sites.id", index=True)
+    timestamp: datetime = Field(index=True)
+    horizon_hours: int
+    p10_kw: float
+    p50_kw: float
+    p90_kw: float
+    model_version: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    site: Optional[Site] = Relationship(back_populates="forecasts")
+
+
+class Dispatch(SQLModel, table=True):
+    __tablename__ = "dispatches"
+    __table_args__ = (
+        Index("ix_dispatches_site_timestamp", "site_id", "timestamp"),
+        Index("ix_dispatches_status", "status"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    site_id: uuid.UUID = Field(foreign_key="sites.id", index=True)
+    timestamp: datetime = Field(index=True)
+    target_kw: float
+    actual_kw: float = 0.0
+    status: str = Field(default="pending", index=True)
+
+    site: Optional[Site] = Relationship(back_populates="dispatches")
+
+
+class DSMEvent(SQLModel, table=True):
+    __tablename__ = "dsm_events"
+    __table_args__ = (
+        Index("ix_dsm_events_site_time", "site_id", "start_time"),
+        Index("ix_dsm_events_active", "start_time", "end_time"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    site_id: uuid.UUID = Field(foreign_key="sites.id", index=True)
+    start_time: datetime = Field(index=True)
+    end_time: datetime = Field(index=True)
+    reduction_kwh: float
+    incentive_rate: float
+
+    site: Optional[Site] = Relationship(back_populates="dsm_events")
+
+
 class RunRow(SQLModel, table=True):
-    name: str = Field(primary_key=True)          # folder name, e.g. 20260410T00
+    name: str = Field(primary_key=True)
     issue_time_utc: str
     mode: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -56,7 +131,6 @@ def _create_engine_for_url(norm_url: str, default_connect_timeout: int = 5) -> E
     if norm_url.startswith("sqlite"):
         return create_engine(norm_url, connect_args={"check_same_thread": False})
 
-    # Postgres / psycopg
     connect_args: dict[str, Any] = {}
     if "connect_timeout" not in norm_url:
         connect_args["connect_timeout"] = default_connect_timeout
@@ -75,7 +149,7 @@ def reset_engine() -> None:
     _engine = None
 
 
-def engine() -> Engine:
+def get_engine() -> Engine:
     """Get or initialize the database engine with graceful fallback."""
     global _engine
     if _engine is not None:
@@ -89,7 +163,6 @@ def engine() -> Engine:
         SQLModel.metadata.create_all(_engine)
         return _engine
 
-    # Postgres: attempt connection, fallback to SQLite if unreachable
     try:
         eng = _create_engine_for_url(norm_url)
         with eng.connect() as conn:
@@ -117,116 +190,41 @@ def engine() -> Engine:
         return _engine
 
 
+def get_session() -> Generator[Session, None, None]:
+    """FastAPI dependency for database sessions."""
+    with Session(get_engine()) as session:
+        yield session
+
+
+def create_db_and_tables() -> None:
+    """Initialize database tables. Called at application startup."""
+    engine = get_engine()
+    SQLModel.metadata.create_all(engine)
+    log.info("Database tables created/verified.")
+
+
 def ping() -> dict[str, Any]:
-    """Cheap DB round-trip for keep-warm pingers (never raises). Neon free tier suspends compute after
-    ~5 idle minutes; any query resets that timer."""
+    """Cheap DB round-trip for keep-warm pingers (never raises)."""
     import time
     t0 = time.perf_counter()
     try:
-        with engine().connect() as conn:
+        with get_engine().connect() as conn:
             conn.execute(text("SELECT 1"))
-        return {"db": "ok", "latency_ms": round((time.perf_counter() - t0) * 1000, 1)}
+        return {"status": "ok", "latency_ms": round((time.perf_counter() - t0) * 1000, 2)}
     except Exception as exc:  # noqa: BLE001
-        return {"db": "unavailable", "error": type(exc).__name__,
-                "latency_ms": round((time.perf_counter() - t0) * 1000, 1)}
+        return {"status": "error", "error": str(exc)}
 
 
-def record_run(name: str, meta: dict, alerts: list[dict]) -> None:
-    """Persist run metadata and alerts into the database (idempotent)."""
-    with Session(engine()) as s:
-        s.merge(RunRow(name=name, issue_time_utc=meta["issue_time_utc"], mode=meta["mode"],
-                       n_alerts=len(alerts)))
-        for a in alerts:
-            existing = s.get(AlertRow, a["id"])
-            row = AlertRow(**a, acknowledged=existing.acknowledged if existing else False)
-            s.merge(row)
-        s.commit()
-
-
-def reseed_if_empty() -> bool:
-    """If DB runs table is empty (fresh or reset DB), ingest latest run from artifacts.
-
-    Idempotent: returns True if reseeded, False if DB already populated or no artifacts yet.
-    """
-    with Session(engine()) as s:
-        has_runs = s.exec(select(RunRow).limit(1)).first() is not None
-        if has_runs:
-            return False
-
-    try:
-        from app.services import runs
-        latest_data = runs.latest()
-        record_run(latest_data["name"], latest_data["meta"], latest_data["alerts"])
-        log.info("Re-seeded empty database from latest run: %s", latest_data["name"])
-        return True
-    except Exception as exc:  # noqa: BLE001
-        log.debug("Database re-seed skipped: %s", exc)
-        return False
-
-
-def list_alerts(active_after: str | None = None, limit: int = 200) -> list[AlertRow]:
-    with Session(engine()) as s:
-        q = select(AlertRow)
-        if active_after:
-            q = q.where(AlertRow.end_utc >= active_after)
-        return list(s.exec(q.order_by(AlertRow.start_utc).limit(limit)))
-
-
-def acknowledge(alert_id: str) -> bool:
-    with Session(engine()) as s:
-        row = s.get(AlertRow, alert_id)
-        if not row:
-            return False
-        row.acknowledged = True
-        s.add(row)
-        s.commit()
-        return True
-
-
-# ---------- accounts (optional login) ----------
-class UserRow(SQLModel, table=True):
-    id: str = Field(primary_key=True)
-    email: str = Field(index=True, unique=True)
-    name: str = ""
-    password_hash: str
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-
-class SessionRow(SQLModel, table=True):
-    token_hash: str = Field(primary_key=True)        # sha256 of the bearer token; the token itself is never stored
-    user_id: str = Field(index=True)
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    expires_at: datetime
-
-
-class PlantRow(SQLModel, table=True):
-    user_id: str = Field(primary_key=True)
-    site_id: str | None = None
-    live_home: bool = False
-    values_json: str = "{}"                           # plant profile (validated by terra.profile)
-    calibration_json: str = "{}"                      # factors + report from the measured-history upload
-    version: int = 0
-    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-
-class ScheduleRow(SQLModel, table=True):
-    """The schedule the operator submitted to the load despatch centre for one IST day (15-minute blocks)."""
-    id: str = Field(primary_key=True)                 # f"{user_id}|{date}|{source}"
-    user_id: str = Field(index=True)
-    date: str                                         # IST date YYYY-MM-DD
-    source: str = "hybrid"
-    blocks_json: str                                  # [[block_end_utc, mw], ...]
-    revision: int = 0
-    submitted_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-
-class NotificationRow(SQLModel, table=True):
-    id: str = Field(primary_key=True)
-    user_id: str = Field(index=True)
-    alert_key: str = Field(index=True)
-    channel: str = "whatsapp"
-    to: str = ""
-    status: str = ""                                  # sent | failed | logged
-    detail: str = ""
-    message: str = ""
-    sent_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+__all__ = [
+    "Site",
+    "Forecast",
+    "Dispatch",
+    "DSMEvent",
+    "RunRow",
+    "AlertRow",
+    "get_engine",
+    "get_session",
+    "create_db_and_tables",
+    "ping",
+    "reset_engine",
+]
